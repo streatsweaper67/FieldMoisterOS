@@ -1,0 +1,12 @@
+.build/
+.chroot/
+.binary/
+.cache/
+binary/
+chroot/
+cache/
+*.iso
+*.img
+*.log
+output/*
+!output/.gitkeep

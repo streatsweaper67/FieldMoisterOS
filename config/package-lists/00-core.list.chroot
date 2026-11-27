@@ -1,0 +1,32 @@
+# FieldMoisterOS core runtime
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+sudo
+ca-certificates
+bash-completion
+curl
+wget
+git
+gnupg
+jq
+less
+nano
+vim-tiny
+file
+usbutils
+pciutils
+iproute2
+iputils-ping
+net-tools
+network-manager
+wpasupplicant
+# Common laptop/desktop Wi-Fi and graphics firmware; loaded when hardware needs it
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-brcm80211
+firmware-mediatek
+firmware-intel-graphics
+firmware-amd-graphics

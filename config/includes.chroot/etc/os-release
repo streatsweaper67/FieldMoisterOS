@@ -1,0 +1,8 @@
+NAME="FieldMoisterOS"
+PRETTY_NAME="FieldMoisterOS 0.1.0 (M0 Preview)"
+ID=fieldmoisteros
+ID_LIKE=debian
+VERSION_ID="0.1.0"
+VERSION="0.1.0 (M0 Preview)"
+VERSION_CODENAME=trixie
+DEBIAN_CODENAME=trixie
