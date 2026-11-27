@@ -54,7 +54,7 @@ if [[ -z "$FOUND" || ! -f "$FOUND" ]]; then
     exit 1
 fi
 
-$SUDO cp -f "$FOUND" "output/$ISO"
+$SUDO mv -f "$FOUND" "output/$ISO"
 $SUDO chown "$(id -u):$(id -g)" "output/$ISO"
 
 (
