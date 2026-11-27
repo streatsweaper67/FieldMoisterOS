@@ -16,21 +16,30 @@ permissions:
 jobs:
   build-iso:
     runs-on: ubuntu-latest
-    container:
-      image: debian:trixie-slim
+
     steps:
       - name: Install build dependencies
         run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates nodejs live-build debootstrap xorriso squashfs-tools \
-            dosfstools mtools rsync git
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates \
+            live-build \
+            debootstrap \
+            xorriso \
+            squashfs-tools \
+            dosfstools \
+            mtools \
+            rsync \
+            git
+
       - name: Check out source
         uses: actions/checkout@v4
+
       - name: Build hybrid ISO
         run: |
           chmod +x build.sh
           ./build.sh
+
       - name: Upload ISO and checksum
         uses: actions/upload-artifact@v4
         with:
