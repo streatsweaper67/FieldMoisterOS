@@ -3,7 +3,7 @@ nmap
 tcpdump
 tshark
 whois
-dnsutils
+bind9-dnsutils
 netcat-openbsd
 python3
 python3-venv
