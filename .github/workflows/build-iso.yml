@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["main"]
+    tags: ["v*"]
     paths:
       - "auto/**"
       - "config/**"
@@ -11,7 +12,7 @@ on:
       - ".github/workflows/build-iso.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-iso:
@@ -50,10 +51,20 @@ jobs:
               ./build.sh
             '
 
-      - name: Upload ISO and checksum
+      - name: Upload ISO and checksum artifact
         uses: actions/upload-artifact@v4
         with:
           name: FieldMoisterOS-amd64-ISO
           path: output/*
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: FieldMoisterOS ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            output/*.iso
+            output/SHA256SUMS
