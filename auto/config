@@ -6,8 +6,10 @@ lb config noauto \
   --distribution trixie \
   --architectures amd64 \
   --binary-image iso-hybrid \
+  --bootloaders "syslinux,grub-efi" \
   --archive-areas "main contrib non-free non-free-firmware" \
-  --iso-application "FieldMoisterOS" \
+  --iso-application "FieldMoisterOS 0.1.0 (M0)" \
   --iso-publisher "FieldMoisterOS Project" \
   --iso-volume "FIELDMOISTEROS_01" \
-  --bootappend-live "boot=live components hostname=fieldmoisteros quiet splash"
+  --bootappend-live "boot=live components hostname=fieldmoisteros quiet splash" \
+  "${@}"

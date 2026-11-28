@@ -41,6 +41,10 @@ jobs:
                 rsync \
                 git
 
+              mkdir -p config/bootloaders/isolinux config/bootloaders/grub-pc
+              cp -rn /usr/share/live/build/bootloaders/isolinux/* config/bootloaders/isolinux/
+              cp -rn /usr/share/live/build/bootloaders/grub-pc/* config/bootloaders/grub-pc/
+
               chmod +x build.sh
               ./build.sh
             '

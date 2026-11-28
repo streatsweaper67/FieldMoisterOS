@@ -25,7 +25,7 @@ LB_BOOTLOADER_BIOS="syslinux"
 LB_BOOTLOADER_EFI="grub-efi"
 
 # Set bootloaders
-LB_BOOTLOADERS=""
+LB_BOOTLOADERS="syslinux grub-efi"
 
 # Set checksums
 LB_CHECKSUMS="sha256"
@@ -71,16 +71,16 @@ LB_HDD_SIZE="auto"
 LB_HDD_PARTITION_START=""
 
 # Set iso author
-LB_ISO_APPLICATION="FieldMoisterOS"
+LB_ISO_APPLICATION="FieldMoisterOS 0.1.0 (M0)"
 
 # Set iso preparer
 LB_ISO_PREPARER="live-build @LB_VERSION@; https://salsa.debian.org/live-team/live-build"
 
 # Set iso publisher
-LB_ISO_PUBLISHER="FieldMoisterOS Project"
+LB_ISO_PUBLISHER="FieldMoisterOS"
 
 # Set iso volume (max 32 chars)
-LB_ISO_VOLUME="FIELDMOISTEROS_01"
+LB_ISO_VOLUME="FieldMoisterOS-M0"
 
 # Set jffs2 eraseblock size
 LB_JFFS2_ERASEBLOCK=""
