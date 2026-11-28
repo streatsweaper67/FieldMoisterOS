@@ -1,12 +1,15 @@
 #!/bin/sh
 set -eu
 
+export MKSQUASHFS_OPTIONS="-comp xz -b 1M -Xdict-size 100% -Xbcj x86"
+
 lb config noauto \
   --mode debian \
   --distribution trixie \
   --architectures amd64 \
   --binary-image iso-hybrid \
   --bootloaders "syslinux,grub-efi" \
+  --compression xz \
   --archive-areas "main contrib non-free non-free-firmware" \
   --iso-application "FieldMoisterOS 0.1.0 (M0)" \
   --iso-publisher "FieldMoisterOS Project" \

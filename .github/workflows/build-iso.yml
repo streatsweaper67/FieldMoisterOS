@@ -26,6 +26,7 @@ jobs:
           docker run --privileged --rm \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
+            -e MKSQUASHFS_OPTIONS="-comp xz -b 1M -Xdict-size 100% -Xbcj x86" \
             debian:trixie-slim \
             bash -euxo pipefail -c '
               apt-get update
