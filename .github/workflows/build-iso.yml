@@ -19,6 +19,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          sudo docker image prune -af || true
+          df -h
+
       - name: Check out source
         uses: actions/checkout@v4
 
@@ -49,6 +55,9 @@ jobs:
 
               chmod +x build.sh
               ./build.sh
+
+              rm -rf chroot binary cache .build
+              df -h /work
             '
 
       - name: Stage release assets (split ISO if over 1.9 GiB)
