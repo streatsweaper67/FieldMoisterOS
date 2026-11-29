@@ -59,12 +59,30 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Stage release assets (split ISO if over 1.9 GiB)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          mkdir -p release_assets
+          MAX_BYTES=1992294400
+          ISO_FILE=$(ls output/*.iso | head -n 1)
+          ISO_NAME=$(basename "$ISO_FILE")
+          ISO_SIZE=$(stat -c%s "$ISO_FILE")
+
+          if [ "$ISO_SIZE" -gt "$MAX_BYTES" ]; then
+            echo "ISO is ${ISO_SIZE} bytes (>1.9 GiB); splitting into 1900M chunks..."
+            split -b 1900M -d -a 2 "$ISO_FILE" "release_assets/${ISO_NAME}.part"
+            (cd output && sha256sum "$ISO_NAME") > release_assets/RELEASE_SHA256SUMS
+            (cd release_assets && sha256sum "${ISO_NAME}.part"* >> RELEASE_SHA256SUMS)
+          else
+            echo "ISO is ${ISO_SIZE} bytes (<=1.9 GiB); staging single ISO..."
+            cp "$ISO_FILE" release_assets/
+            cp output/SHA256SUMS release_assets/RELEASE_SHA256SUMS
+          fi
+
       - name: Publish GitHub Release on version tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           name: FieldMoisterOS ${{ github.ref_name }}
           generate_release_notes: true
-          files: |
-            output/*.iso
-            output/SHA256SUMS
+          files: release_assets/*
