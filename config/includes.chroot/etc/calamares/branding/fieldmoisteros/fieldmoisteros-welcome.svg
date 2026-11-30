@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="457" height="300" viewBox="0 0 457 300">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+   <stop offset="0" stop-color="#030914"/>
+   <stop offset="0.6" stop-color="#07172e"/>
+   <stop offset="1" stop-color="#160a32"/>
+  </linearGradient>
+  <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+   <stop offset="0" stop-color="#00d9ff"/>
+   <stop offset="1" stop-color="#9464ff"/>
+  </linearGradient>
+ </defs>
+ <rect width="457" height="300" rx="18" fill="url(#bg)"/>
+ <circle cx="228" cy="104" r="66" fill="none" stroke="url(#accent)" stroke-width="5"/>
+ <path d="M228 52 C209 84 188 107 188 128 C188 153 206 170 228 170 C250 170 268 153 268 128 C268 107 247 84 228 52Z"
+       fill="none" stroke="#00d9ff" stroke-width="6"/>
+ <text x="228" y="218" fill="#ffffff" font-family="sans-serif" font-size="24" font-weight="bold" text-anchor="middle">FIELDMOISTEROS</text>
+ <text x="228" y="247" fill="#9bc9ed" font-family="sans-serif" font-size="12" letter-spacing="3" text-anchor="middle">INTELLIGENCE • OSINT • FORENSICS</text>
+ <text x="228" y="272" fill="#7c8da8" font-family="sans-serif" font-size="11" text-anchor="middle">M0  |  VERSION 0.1.0</text>
+</svg>

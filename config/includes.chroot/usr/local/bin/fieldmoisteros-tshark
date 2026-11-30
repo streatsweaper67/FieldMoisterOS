@@ -1,0 +1,12 @@
+#!/bin/bash
+clear
+echo "FIELDMOISTEROS | PACKET ANALYSIS"
+echo "Capture only traffic you are authorized to inspect."
+echo
+echo "List capture interfaces:"
+echo "  tshark -D"
+echo
+echo "Read a capture file:"
+echo "  tshark -r capture.pcap"
+echo
+exec bash -i

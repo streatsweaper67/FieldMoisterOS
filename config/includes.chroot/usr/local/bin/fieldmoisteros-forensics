@@ -1,0 +1,11 @@
+#!/bin/bash
+clear
+echo "FIELDMOISTEROS | DIGITAL FORENSICS"
+echo "Work from forensic copies; preserve original evidence."
+echo
+echo "Available tools:"
+for tool in fls mmls icat tsk_recover testdisk exiftool; do
+    command -v "$tool" || true
+done
+echo
+exec bash -i

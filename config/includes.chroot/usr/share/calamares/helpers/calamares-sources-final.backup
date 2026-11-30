@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e 's#/proc.*##' | head -n 1)
+
+if [ -z "$CHROOT" ] || [ ! -d "$CHROOT/etc/apt" ]; then
+    echo "ERROR: Could not identify the Calamares target system." >&2
+    exit 1
+fi
+
+cat > "$CHROOT/etc/apt/sources.list" <<'SOURCES'
+# FieldMoisterOS - Debian Trixie repositories
+deb https://deb.debian.org/debian trixie main contrib non-free non-free-firmware
+deb https://deb.debian.org/debian trixie-updates main contrib non-free non-free-firmware
+deb https://security.debian.org/debian-security trixie-security main contrib non-free non-free-firmware
+deb https://deb.debian.org/debian trixie-backports main contrib non-free non-free-firmware
+SOURCES

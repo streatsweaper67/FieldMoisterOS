@@ -1,0 +1,6 @@
+#!/bin/bash
+clear
+echo "FIELDMOISTEROS | WHOIS LOOKUP"
+echo "Example: whois example.com"
+echo
+exec bash -i

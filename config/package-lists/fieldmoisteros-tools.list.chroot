@@ -1,0 +1,12 @@
+python3
+python3-venv
+python3-pip
+tor
+proxychains4
+whois
+libimage-exiftool-perl
+micro
+tmux
+btop
+ripgrep
+fastfetch

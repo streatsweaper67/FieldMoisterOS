@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nmap Network Scanner
+Comment=Authorized network discovery and auditing
+Exec=qterminal -e /usr/local/bin/fieldmoisteros-nmap
+Icon=network-wired
+Terminal=false
+Categories=Network;System;

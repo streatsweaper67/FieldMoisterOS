@@ -1,0 +1,10 @@
+#!/bin/bash
+clear
+echo "FIELDMOISTEROS | NETWORK DISCOVERY"
+echo "Use only on systems and networks you are authorized to assess."
+echo
+echo "Examples:"
+echo "  nmap --help"
+echo "  nmap -sn 192.168.1.0/24"
+echo
+exec bash -i
