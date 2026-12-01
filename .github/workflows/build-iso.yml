@@ -88,7 +88,7 @@ jobs:
 
       - name: Check ISO contents
         run: |
-          sudo apt-get install -y xorriso >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xorriso >/dev/null
           ISO_FILE=$(ls output/*.iso | head -n 1)
           ls -lh "$ISO_FILE"
           xorriso -indev "$ISO_FILE" -find / -type f 2>/dev/null > iso-files.txt
@@ -108,7 +108,8 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          sudo apt-get install -y qemu-system-x86 qemu-utils >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils xorriso >/dev/null
           ls -l /dev/kvm
 
       - name: Boot test (live session, normal mode)
