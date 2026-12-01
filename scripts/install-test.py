@@ -138,6 +138,7 @@ class VM:
         self.proc = subprocess.Popen(
             ["qemu-system-x86_64", "-machine", "q35", *accel, *fw, "-m", "4096", "-smp", "2",
              "-display", "none", "-vga", "std", "-no-reboot", "-nic", "none",
+             "-device", "qemu-xhci", "-device", "usb-tablet",
              "-qmp", f"unix:{qmp},server=on,wait=off",
              "-serial", f"unix:{ser},server=on,wait=on",
              "-serial", f"unix:{ser2},server=on,wait=off",
@@ -203,6 +204,16 @@ class VM:
 
     def keys(self, *names):
         self.qmp("send-key", keys=[{"type": "qcode", "data": n} for n in names])
+
+    def click(self, x, y, w=1280, h=800):
+        """Left-click at screen pixel (x, y) with the absolute USB tablet."""
+        move = [{"type": "abs", "data": {"axis": "x", "value": x * 32767 // (w - 1)}},
+                {"type": "abs", "data": {"axis": "y", "value": y * 32767 // (h - 1)}}]
+        self.qmp("input-send-event", events=move)
+        time.sleep(0.3)
+        for down in (True, False):
+            self.qmp("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
+            time.sleep(0.15)
 
     def frame(self):
         """Grab the screen as (width, height, RGB bytes)."""
@@ -302,7 +313,7 @@ def screen_state(frame):
 
 
 def drive_calamares(vm):
-    """Click through Welcome..Summary with keyboard shortcuts, waiting on the screen."""
+    """Click Next (Install on the Summary page) on each page, waiting on the screen."""
     for i, name in enumerate(PAGES[:-1]):
         end = time.time() + (900 if i == 0 else 300) * SLOW
         state = (None, False)
@@ -318,7 +329,8 @@ def drive_calamares(vm):
         vm.pump(2)
         vm.shot(name)
         print(f"    {name} page ready", flush=True)
-        vm.keys("alt", "i" if name == "summary" else "n")
+        w, h, _ = vm.frame()
+        vm.click((w - 1024) // 2 + 880, (h - 620) // 2 + 601, w, h)   # Next / Install button
         end = time.time() + 60
         while time.time() < end and screen_state(vm.frame())[0] == i:
             vm.pump(2)
