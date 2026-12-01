@@ -1,0 +1,13 @@
+# Real-hardware support for installed systems.
+# CPU microcode updates (security and stability fixes for Intel and AMD CPUs)
+intel-microcode
+amd64-microcode
+# Firmware for common laptop Wi-Fi, Bluetooth, GPU and audio chips not
+# covered by the vendor-specific packages in 00-core
+firmware-misc-nonfree
+firmware-sof-signed
+# Sound in the desktop session
+pipewire-audio
+pavucontrol-qt
+# Lets GRUB on installed systems detect other operating systems (dual-boot)
+os-prober

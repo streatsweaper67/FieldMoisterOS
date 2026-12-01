@@ -83,9 +83,32 @@ A hybrid ISO is intended to boot from USB. Boot-menu keys and firmware requireme
 
 - **Architecture:** amd64 only. ARM Chromebooks and ARM PCs need a separate build configuration.
 - **Hardware:** no Chromebook model has been certified yet.
-- **Installer:** Calamares is included via Debian's live-image settings package; the first ISO must be boot-tested to confirm the launch entry and install path.
+- **Installer:** every CI build runs a full offline Calamares install in both UEFI and legacy BIOS virtual machines and boots the installed disk (see below). Encrypted (LUKS) installs and dual-boot "Install alongside" are not covered by the automated test yet; test them by hand before relying on them.
 - **Security tooling:** this release includes a small baseline only. Larger Kali-style tool groups, privacy tooling, OSINT workflows, and forensic suites will be optional modules rather than all being installed by default.
 - **Secure Boot:** live-build is configured to include signed UEFI boot components when available. Secure Boot behavior still needs testing on real hardware.
+
+## Installing to disk
+
+1. Boot the USB stick (or ISO in a VM) and pick **FieldMoisterOS ... Live**. Login, if asked, is `user` / `live`.
+2. Double-click **Install FieldMoisterOS** on the desktop (or find it in the menu).
+3. Go through Welcome, Location, Keyboard, Partitions, Users and Summary, then click **Install**. No network connection is needed: the bootloader and encryption packages come from the ISO.
+4. When it finishes, reboot and remove the USB stick.
+
+Requirements: 64-bit x86 PC, 2 GB RAM (4 GB recommended), **20 GB disk** (the installer refuses less than 15 GB). Choosing **Erase disk** deletes everything on the selected disk.
+
+On the installed system: the first user you create has `sudo`, there is no root password, the firewall is on, Tor is off until `fmos tor on`, and Debian security updates install automatically. Other operating systems on the same machine (e.g. Windows) are added to the GRUB menu.
+
+### Automated install test
+
+`scripts/install-test.py` boots the ISO in QEMU with networking disabled, runs the shipped Calamares job sequence onto a blank 20 GB disk, then boots that disk on its own and checks it: FieldMoisterOS identity, no live-boot/Calamares leftovers, a clean dpkg state, working sudo, firewall, display manager, the final Debian apt sources, os-prober, no failed systemd units, and the right bootloader (shim + signed GRUB with a firmware boot entry on UEFI; grub-pc on BIOS).
+
+```bash
+sudo apt install qemu-system-x86 qemu-utils xorriso ovmf python3-yaml
+./scripts/install-test.py output/fieldmoisteros-*.iso uefi
+./scripts/install-test.py output/fieldmoisteros-*.iso bios
+```
+
+The only test-only changes are made inside the live session: Erase disk is preselected, the Users page is replaced by a scripted test user, and the installed system gets a serial console. Logs and screenshots of every installer page are uploaded as the `boot-test-logs` artifact. To re-run only the install tests against an existing build, use the **Install test (reuse ISO)** workflow with that build's run ID.
 
 ## Releasing a new version
 
@@ -106,6 +129,8 @@ FieldMoisterOS-M0/
 ├── auto/config                     live-build options
 ├── scripts/
 │   ├── validate.sh                 package-name, shellcheck, YAML, .desktop checks
+│   ├── boot-test.py                QEMU live-session boot test (normal + Forensic Mode)
+│   ├── install-test.py             QEMU offline install test (UEFI + BIOS)
 │   └── set-version.sh              version bump helper
 ├── config/
 │   ├── package-lists/
