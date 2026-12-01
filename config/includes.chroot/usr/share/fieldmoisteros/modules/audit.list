@@ -1,0 +1,4 @@
+# Host security auditing
+lynis
+chkrootkit
+rkhunter

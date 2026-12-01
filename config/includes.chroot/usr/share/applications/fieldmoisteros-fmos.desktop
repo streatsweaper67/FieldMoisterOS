@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=FieldMoisterOS Tool Modules
+Comment=List and install optional tool modules
+Exec=qterminal -e bash -c "fmos info; echo; fmos module list; echo; exec bash -i"
+Icon=system-software-install
+Terminal=false
+Categories=System;Settings;

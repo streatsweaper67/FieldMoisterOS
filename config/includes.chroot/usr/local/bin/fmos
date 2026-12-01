@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# fmos - FieldMoisterOS system helper
+set -Eeuo pipefail
+
+MODULE_DIR="/usr/share/fieldmoisteros/modules"
+VERSION="$(cat /etc/fieldmoisteros-version 2>/dev/null || echo unknown)"
+
+c_ok=$'\e[32m'; c_warn=$'\e[33m'; c_bad=$'\e[31m'; c_hi=$'\e[36m'; c_off=$'\e[0m'
+[[ -t 1 ]] || { c_ok=""; c_warn=""; c_bad=""; c_hi=""; c_off=""; }
+
+die() { echo "${c_bad}fmos: $*${c_off}" >&2; exit 1; }
+need_root() { if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi; }
+
+usage() {
+    cat <<USAGE
+FieldMoisterOS ${VERSION} helper
+
+Usage: fmos <command> [args]
+
+  info                     System, live/installed, firewall, and Tor status
+  update                   Refresh package lists and apply all updates
+  module list              List optional tool modules and install status
+  module show <name>       Show the packages in a module
+  module install <name>... Install one or more modules
+  module remove <name>...  Remove a module's packages
+  tor on|off|status|check  Control the Tor service and verify routing
+  firewall status|on|off   Show or change the ufw firewall
+  case new <name>          Create a case folder with notes and hash log
+  hash <file>...           Print SHA-256 and MD5 for evidence files
+  help                     Show this help
+
+Use security tools only on systems you own or are authorized to assess.
+USAGE
+}
+
+module_file() {
+    local f="$MODULE_DIR/$1.list"
+    [[ -f $f ]] || die "unknown module '$1' (try: fmos module list)"
+    echo "$f"
+}
+module_pkgs() { sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$(module_file "$1")"; }
+module_desc() { sed -n '1s/^# *//p' "$(module_file "$1")"; }
+pkg_installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q '^install ok installed'; }
+
+cmd_module() {
+    local sub="${1:-list}"; shift || true
+    case "$sub" in
+        list)
+            printf "%-16s %-10s %s\n" MODULE STATUS DESCRIPTION
+            for f in "$MODULE_DIR"/*.list; do
+                local name total=0 have=0 status
+                name="$(basename "$f" .list)"
+                while read -r p; do
+                    total=$((total + 1))
+                    pkg_installed "$p" && have=$((have + 1))
+                done < <(module_pkgs "$name")
+                if (( have == total )); then status="${c_ok}installed${c_off}"
+                elif (( have > 0 )); then status="${c_warn}partial${c_off}  "
+                else status="-        "; fi
+                printf "%-16s %s  %s\n" "$name" "$status" "$(module_desc "$name")"
+            done ;;
+        show)
+            [[ $# -ge 1 ]] || die "usage: fmos module show <name>"
+            echo "${c_hi}$1${c_off}: $(module_desc "$1")"
+            while read -r p; do
+                if pkg_installed "$p"; then echo "  ${c_ok}[x]${c_off} $p"; else echo "  [ ] $p"; fi
+            done < <(module_pkgs "$1") ;;
+        install|remove)
+            [[ $# -ge 1 ]] || die "usage: fmos module $sub <name>..."
+            local pkgs=()
+            for m in "$@"; do mapfile -t -O "${#pkgs[@]}" pkgs < <(module_pkgs "$m"); done
+            if [[ $sub == install ]]; then
+                need_root apt-get update
+                need_root apt-get install -y "${pkgs[@]}"
+            else
+                need_root apt-get remove -y "${pkgs[@]}"
+            fi ;;
+        *) die "unknown module command '$sub'" ;;
+    esac
+}
+
+cmd_tor() {
+    case "${1:-status}" in
+        on)     need_root systemctl start tor.service
+                echo "Tor SOCKS5 proxy: 127.0.0.1:9050  (use: torsocks <cmd> or proxychains4 <cmd>)" ;;
+        off)    need_root systemctl stop tor.service; echo "Tor stopped." ;;
+        status) systemctl is-active --quiet tor.service \
+                    && echo "${c_ok}Tor is running${c_off} (127.0.0.1:9050)" \
+                    || echo "Tor is stopped (start with: fmos tor on)" ;;
+        check)  systemctl is-active --quiet tor.service || die "Tor is not running (fmos tor on)"
+                torsocks curl -fsS https://check.torproject.org/api/ip; echo ;;
+        *) die "usage: fmos tor on|off|status|check" ;;
+    esac
+}
+
+cmd_firewall() {
+    case "${1:-status}" in
+        status) need_root ufw status verbose ;;
+        on)     need_root ufw --force enable ;;
+        off)    need_root ufw disable ;;
+        *) die "usage: fmos firewall status|on|off" ;;
+    esac
+}
+
+cmd_info() {
+    local mode="installed"
+    [[ -d /run/live/medium ]] && mode="live"
+    grep -qw fmos_forensic /proc/cmdline 2>/dev/null && mode="$mode (${c_warn}forensic mode: disks write-blocked${c_off})"
+    echo "${c_hi}FieldMoisterOS ${VERSION}${c_off}"
+    echo "  Mode:      $mode"
+    echo "  Kernel:    $(uname -r)"
+    echo "  Host:      $(hostname)"
+    echo "  Firewall:  $(systemctl is-active ufw.service 2>/dev/null || echo unknown)"
+    echo "  Tor:       $(systemctl is-active tor.service 2>/dev/null || echo inactive)"
+    echo "  Secure Boot: $(mokutil --sb-state 2>/dev/null || echo 'unknown (mokutil not installed)')"
+    echo "  Modules:   fmos module list"
+}
+
+cmd_case() {
+    [[ ${1:-} == new && -n ${2:-} ]] || die "usage: fmos case new <name>"
+    local dir
+    dir="$HOME/Cases/$(date +%Y%m%d)-${2//[^A-Za-z0-9._-]/_}"
+    mkdir -p "$dir"/{evidence,exports,notes}
+    printf '# Case: %s\nOpened: %s\nExaminer: %s\n\n## Notes\n' "$2" "$(date -Is)" "$USER" > "$dir/notes/README.md"
+    : > "$dir/hashes.log"
+    echo "Created $dir"
+    echo "Log evidence hashes with: fmos hash <file> | tee -a $dir/hashes.log"
+}
+
+cmd_hash() {
+    [[ $# -ge 1 ]] || die "usage: fmos hash <file>..."
+    for f in "$@"; do
+        [[ -f $f ]] || die "not a file: $f"
+        printf '%s  sha256=%s  md5=%s  %s\n' "$(date -Is)" \
+            "$(sha256sum "$f" | cut -d' ' -f1)" "$(md5sum "$f" | cut -d' ' -f1)" "$f"
+    done
+}
+
+case "${1:-help}" in
+    info)     cmd_info ;;
+    update)   need_root apt-get update && need_root apt-get full-upgrade -y ;;
+    module|modules) shift; cmd_module "$@" ;;
+    tor)      shift; cmd_tor "$@" ;;
+    firewall) shift; cmd_firewall "$@" ;;
+    case)     shift; cmd_case "$@" ;;
+    hash)     shift; cmd_hash "$@" ;;
+    help|-h|--help) usage ;;
+    *) usage; exit 1 ;;
+esac

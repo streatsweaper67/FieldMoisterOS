@@ -1,0 +1,8 @@
+# Shipped in the ISO's local package pool for offline UEFI installs.
+# bootloader-config runs `apt-get install grub-efi`; the signed GRUB and shim
+# let the installed system boot with Secure Boot enabled.
+grub-efi
+grub-efi-amd64
+grub-efi-amd64-signed
+shim-signed
+efibootmgr

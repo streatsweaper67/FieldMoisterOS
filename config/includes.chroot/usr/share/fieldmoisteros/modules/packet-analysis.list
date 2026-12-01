@@ -1,0 +1,5 @@
+# Graphical packet analysis and traffic tools
+wireshark
+tcpflow
+ngrep
+socat

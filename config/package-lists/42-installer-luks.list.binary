@@ -1,0 +1,5 @@
+# Shipped in the ISO's local package pool so full-disk-encryption installs
+# work offline (bootloader-config installs these when the root is LUKS).
+cryptsetup
+cryptsetup-initramfs
+keyutils
