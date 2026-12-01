@@ -8,9 +8,8 @@ Before=udisks2.service swap.target local-fs.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-# Stop the desktop from auto-mounting evidence drives, and never use swap on
-# a suspect disk. --runtime means the change disappears on reboot.
-ExecStart=/bin/systemctl mask --runtime udisks2.service
+# Never use swap on a suspect disk. (Automount is disabled by the
+# udisks2.service.d/fieldmoisteros-forensic.conf condition drop-in.)
 ExecStart=-/sbin/swapoff -a
 ExecStart=/bin/sh -c 'echo "FieldMoisterOS forensic mode: disks are read-only, automount disabled." > /run/fieldmoisteros-forensic'
 
