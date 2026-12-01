@@ -264,9 +264,9 @@ class VM:
 
     def run(self, cmd, limit=180):
         self.n += 1
-        self.send(f"{cmd}; echo __END{self.n}__")
-        # The marker follows the prompt directly when the command prints nothing.
-        out = self.read_until(rf"(?:^|\$ )__END{self.n}__ *$", limit).rsplit(f"__END{self.n}__", 1)[0]
+        # Always start the end marker on a fresh line, whatever the command printed.
+        self.send(f"{cmd}; printf '\\n__END%s__\\n' {self.n}")
+        out = self.read_until(rf"^__END{self.n}__ *$", limit).rsplit(f"__END{self.n}__", 1)[0]
         lines = [re.sub(r"^(FMOS\$ *)+", "", l) for l in out.splitlines()]
         return "\n".join(l for l in lines if l.strip()).strip()
 
@@ -295,21 +295,49 @@ PAGES = ["welcome", "location", "keyboard", "partitions", "summary", "install"]
 HIGHLIGHT = (0x12, 0x36, 0x5b)          # branding.desc SidebarBackgroundCurrent
 
 
-def screen_state(frame):
-    """Return (current sidebar page index or None, Next/Install button enabled)."""
+SIDEBAR = (0x03, 0x09, 0x14)            # branding.desc SidebarBackground
+
+
+def window_geometry(frame):
+    """Find the Calamares window (left, top, bottom) from its sidebar colour.
+
+    The window is 1024 px wide and normally 620 px tall, but grows downwards
+    when a page (e.g. the UEFI Summary) needs more room, which moves the
+    button row."""
     w, h, px = frame
-    ox, oy = (w - 1024) // 2, (h - 620) // 2
+
+    def is_sidebar(x, y):
+        i = (y * w + x) * 3
+        return sum(abs(a - b) for a, b in zip(px[i:i + 3], SIDEBAR)) < 12
+
+    # Leftmost sidebar-coloured column over several rows (the install slideshow
+    # uses the same dark colour, but always lies to the right of the sidebar).
+    edges = [next((x for x in range(w // 2) if is_sidebar(x, y) and is_sidebar(x + 4, y)), w)
+             for y in range(h // 4, 3 * h // 4, h // 16)]
+    ox = min(edges) if min(edges) < w else (w - 1024) // 2
+    col = ox + 4
+    top = next((y for y in range(h) if is_sidebar(col, y)), (h - 620) // 2)
+    bottom = next((y for y in range(h - 1, top, -1) if is_sidebar(col, y)), top + 619)
+    return ox, top, bottom
+
+
+def screen_state(frame):
+    """Return (current sidebar page index or None, Next/Install button enabled, button centre)."""
+    w, h, px = frame
+    ox, oy, bottom = window_geometry(frame)
 
     def pixel(x, y):
-        i = ((oy + y) * w + ox + x) * 3
+        i = (y * w + x) * 3
         return tuple(px[i:i + 3])
 
     page = None
     for i in range(len(PAGES)):
-        if sum(abs(a - b) for a, b in zip(pixel(12, 99 + 39 * i), HIGHLIGHT)) < 30:
+        if sum(abs(a - b) for a, b in zip(pixel(ox + 12, oy + 99 + 39 * i), HIGHLIGHT)) < 30:
             page = i
-    dark = sum(1 for x in range(845, 912) for y in range(592, 612) if max(pixel(x, y)) < 90)
-    return page, dark > 15
+    by = bottom - 19                    # button row centre
+    dark = sum(1 for x in range(ox + 845, ox + 912) for y in range(by - 9, by + 9)
+               if max(pixel(x, y)) < 90)
+    return page, dark > 15, (ox + 880, by)
 
 
 def drive_calamares(vm):
@@ -319,18 +347,18 @@ def drive_calamares(vm):
         state = (None, False)
         while time.time() < end:
             state = screen_state(vm.frame())
-            if state == (i, True):
+            if state[:2] == (i, True):
                 break
             vm.pump(3)
         else:
             vm.shot(f"stuck-{name}")
             vm.run("sudo tail -n 80 /root/.cache/calamares/session.log", 60)
-            raise TimeoutError(f"Calamares {name} page not ready (screen state {state})")
+            raise TimeoutError(f"Calamares {name} page not ready (screen state {state[:2]})")
         vm.pump(2)
         vm.shot(name)
         print(f"    {name} page ready", flush=True)
-        w, h, _ = vm.frame()
-        vm.click((w - 1024) // 2 + 880, (h - 620) // 2 + 601, w, h)   # Next / Install button
+        frame = vm.frame()
+        vm.click(*screen_state(frame)[2], frame[0], frame[1])          # Next / Install button
         end = time.time() + 60
         while time.time() < end and screen_state(vm.frame())[0] == i:
             vm.pump(2)
