@@ -2,10 +2,21 @@
 clear
 echo "FIELDMOISTEROS | DIGITAL FORENSICS"
 echo "Work from forensic copies; preserve original evidence."
+if [ -f /run/fieldmoisteros-forensic ]; then
+    echo "Forensic boot mode is ON: disks are read-only and automount is disabled."
+else
+    echo "Tip: reboot and pick 'Forensic Mode' to write-block all attached disks."
+fi
 echo
 echo "Available tools:"
-for tool in fls mmls icat tsk_recover testdisk exiftool; do
-    command -v "$tool" || true
+for tool in fls mmls icat tsk_recover testdisk photorec ddrescue exiftool; do
+    path="$(command -v "$tool" || true)"
+    [ -n "$path" ] && printf '  %-12s %s\n' "$tool" "$path"
 done
+echo
+echo "Start a case:      fmos case new <name>"
+echo "Hash evidence:     fmos hash <image>"
+echo "Read-only mount:   sudo mount -o ro,noload /dev/sdX1 /mnt   (ext4)"
+echo "More tools:        fmos module install forensics"
 echo
 exec bash -i

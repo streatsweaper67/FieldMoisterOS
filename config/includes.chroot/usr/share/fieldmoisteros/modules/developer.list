@@ -1,0 +1,14 @@
+# Python, Rust, Go, Node.js, and debugging toolchains
+build-essential
+python3-dev
+pipx
+rustc
+cargo
+golang-go
+nodejs
+npm
+shellcheck
+gdb
+strace
+ltrace
+podman

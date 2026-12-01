@@ -1,0 +1,22 @@
+# bash completion for fmos
+_fmos() {
+    local cur prev
+    cur="${COMP_WORDS[COMP_CWORD]}"; prev="${COMP_WORDS[COMP_CWORD-1]}"
+    case "$COMP_CWORD" in
+        1) COMPREPLY=($(compgen -W "info update module tor firewall case hash help" -- "$cur")) ;;
+        2) case "$prev" in
+               module)   COMPREPLY=($(compgen -W "list show install remove" -- "$cur")) ;;
+               tor)      COMPREPLY=($(compgen -W "on off status check" -- "$cur")) ;;
+               firewall) COMPREPLY=($(compgen -W "status on off" -- "$cur")) ;;
+               case)     COMPREPLY=($(compgen -W "new" -- "$cur")) ;;
+               hash)     COMPREPLY=($(compgen -f -- "$cur")) ;;
+           esac ;;
+        *) if [[ ${COMP_WORDS[1]} == module ]]; then
+               local mods; mods="$(ls /usr/share/fieldmoisteros/modules 2>/dev/null | sed 's/\.list$//')"
+               COMPREPLY=($(compgen -W "$mods" -- "$cur"))
+           elif [[ ${COMP_WORDS[1]} == hash ]]; then
+               COMPREPLY=($(compgen -f -- "$cur"))
+           fi ;;
+    esac
+}
+complete -F _fmos fmos

@@ -8,9 +8,32 @@ FieldMoisterOS is a lightweight, modular security, privacy, development, and dig
 
 - A 64-bit x86 PC (`amd64`) hybrid ISO.
 - A live LXQt desktop that can run from USB.
-- The Debian Calamares graphical installer, using Debian's settings package.
-- A compact starter set of network and forensic utilities.
-- A GitHub Actions workflow that builds the ISO and publishes it as a downloadable workflow artifact.
+- The Calamares graphical installer, with the GRUB/shim/LUKS packages it needs shipped on the ISO so **offline installs work**.
+- A compact starter set of network and forensic utilities, plus opt-in tool modules via the `fmos` helper.
+- A **Forensic Mode** boot entry that write-blocks every attached disk and disables automount.
+- Baseline hardening: ufw firewall (deny inbound), Wi-Fi MAC randomization, Tor off until you ask for it, automatic security updates on installed systems.
+- A GitHub Actions workflow that validates the config in seconds, builds the ISO, checks its contents, and publishes releases on `v*` tags.
+
+## The `fmos` helper
+
+```text
+fmos info                     system, firewall, Tor, and forensic-mode status
+fmos update                   apt update + full-upgrade
+fmos module list              optional tool modules and install status
+fmos module install osint     install a module (recon, web-audit, wireless-lab,
+                              osint, forensics, privacy, developer, audit,
+                              packet-analysis)
+fmos tor on|off|status|check  control Tor and verify routing
+fmos firewall status|on|off   manage ufw
+fmos case new <name>          create ~/Cases/<date>-<name> with notes and hash log
+fmos hash <file>...           timestamped SHA-256 + MD5 for evidence files
+```
+
+Module package lists live in `config/includes.chroot/usr/share/fieldmoisteros/modules/` and are checked against the Debian 13 archive on every CI run.
+
+## Forensic Mode
+
+Pick **Forensic Mode** in the boot menu (kernel parameter `fmos_forensic`). Every physical disk and partition, including drives plugged in later, is set read-only at the block layer, udisks automount is disabled, and swap is never used. This is a software write-block for preventing accidental changes; it does not replace a hardware write-blocker for evidential work. To mount ext4 read-only without replaying the journal: `sudo mount -o ro,noload /dev/sdX1 /mnt`.
 
 This repository is a **build recipe**, not a prebuilt or hardware-tested ISO. The first build must complete and the resulting ISO must be tested in a virtual machine and on target hardware before it is described as a stable release.
 
@@ -23,13 +46,13 @@ M0 uses Debian 13 (Trixie) repositories only. We do not mix Kali, Parrot, CSI Li
 A build host needs a working internet connection, root/sudo access, and several GB of free storage. A practical target is 25 GB free disk space. Building a compressed live image is storage- and CPU-intensive; a Chromebook with 4 GB RAM may struggle, so the included GitHub Actions workflow is the preferred first build route.
 
 ```bash
-git clone https://github.com/REPLACE_WITH_YOUR_ACCOUNT/FieldMoisterOS.git
-cd FieldMoisterOS
-chmod +x build.sh
+git clone https://github.com/streatsweaper67/FieldMoisterOS-M0.git
+cd FieldMoisterOS-M0
+./scripts/validate.sh   # optional: fast static checks (needs shellcheck, python3-yaml)
 ./build.sh
 ```
 
-The script installs the Debian live-build prerequisites if they are missing, configures the live image, and runs the build. Expected output:
+The script installs the Debian live-build prerequisites if they are missing, fills in default bootloader files, configures the live image, and runs the build. Expected output:
 
 ```text
 output/fieldmoisteros-0.1.0-amd64.hybrid.iso
@@ -64,23 +87,36 @@ A hybrid ISO is intended to boot from USB. Boot-menu keys and firmware requireme
 - **Security tooling:** this release includes a small baseline only. Larger Kali-style tool groups, privacy tooling, OSINT workflows, and forensic suites will be optional modules rather than all being installed by default.
 - **Secure Boot:** live-build is configured to include signed UEFI boot components when available. Secure Boot behavior still needs testing on real hardware.
 
+## Releasing a new version
+
+```bash
+./scripts/set-version.sh 0.2.0     # updates every versioned file
+git commit -am "Release 0.2.0"
+git tag v0.2.0 && git push && git push --tags
+```
+
+CI refuses to publish a release if the tag does not match the `VERSION` file.
+
 ## Project layout
 
 ```text
-FieldMoisterOS/
-├── .github/workflows/build-iso.yml
-├── auto/config
-├── build.sh
+FieldMoisterOS-M0/
+├── VERSION                         single source of truth for the version
+├── build.sh                        local build entry point
+├── auto/config                     live-build options
+├── scripts/
+│   ├── validate.sh                 package-name, shellcheck, YAML, .desktop checks
+│   └── set-version.sh              version bump helper
 ├── config/
-│   ├── includes.chroot/etc/os-release
-│   ├── includes.chroot/etc/issue
-│   ├── includes.chroot/usr/share/fieldmoisteros/motd.txt
-│   └── package-lists/
-│       ├── 00-core.list.chroot
-│       ├── 10-desktop-installer.list.chroot
-│       └── 20-field-basics.list.chroot
+│   ├── package-lists/
+│   │   ├── *.list.chroot           installed in the live system
+│   │   └── *.list.binary           shipped in the ISO pool for offline installs
+│   ├── hooks/normal/               branding, Plymouth, hardening
+│   ├── bootloaders/                GRUB (UEFI) and isolinux (BIOS) menus
+│   └── includes.chroot/            files copied into the image (fmos, modules,
+│                                   Calamares, udev/systemd forensic mode, skel)
 ├── docs/
-└── modules/
+└── .github/workflows/build-iso.yml
 ```
 
 ## Safe-use statement

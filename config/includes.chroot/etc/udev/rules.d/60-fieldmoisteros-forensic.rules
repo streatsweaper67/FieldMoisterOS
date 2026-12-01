@@ -1,0 +1,11 @@
+# FieldMoisterOS forensic boot mode (kernel parameter: fmos_forensic)
+# Marks every physical disk and partition read-only at the block layer as soon
+# as it appears, including drives plugged in after boot. This is a software
+# write-block: it protects against accidental writes, but it is not a
+# substitute for a hardware write-blocker in evidential work.
+IMPORT{cmdline}="fmos_forensic"
+ENV{fmos_forensic}!="1", GOTO="fmos_forensic_end"
+ACTION!="add|change", GOTO="fmos_forensic_end"
+SUBSYSTEM!="block", GOTO="fmos_forensic_end"
+KERNEL=="sd*|nvme*|mmcblk*|vd*|hd*|xvd*", RUN+="/usr/sbin/blockdev --setro $devnode"
+LABEL="fmos_forensic_end"

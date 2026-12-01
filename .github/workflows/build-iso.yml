@@ -2,21 +2,60 @@ name: Build FieldMoisterOS ISO
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "auto/**"
+      - "config/**"
+      - "scripts/**"
+      - "build.sh"
+      - "VERSION"
+      - ".github/workflows/build-iso.yml"
   push:
     branches: ["main"]
     tags: ["v*"]
     paths:
       - "auto/**"
       - "config/**"
+      - "scripts/**"
       - "build.sh"
+      - "VERSION"
       - ".github/workflows/build-iso.yml"
 
 permissions:
   contents: write
 
+# Cancel an older in-progress build of the same branch/PR when a new commit lands.
+concurrency:
+  group: build-iso-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
-  build-iso:
+  validate:
+    name: Validate config (packages, scripts, YAML)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install checkers
+        run: sudo apt-get update && sudo apt-get install -y shellcheck desktop-file-utils python3-yaml xz-utils
+
+      - name: Run scripts/validate.sh
+        run: ./scripts/validate.sh
+
+      - name: Tag matches VERSION file
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          test "v$(tr -d '[:space:]' < VERSION)" = "${GITHUB_REF_NAME}" || {
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION ($(cat VERSION)). Run ./scripts/set-version.sh first."
+            exit 1
+          }
+
+  build-iso:
+    name: Build ISO
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
 
     steps:
       - name: Free runner disk space
@@ -37,28 +76,57 @@ jobs:
             debian:trixie-slim \
             bash -euxo pipefail -c '
               apt-get update
-
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-                ca-certificates \
-                live-build \
-                debootstrap \
-                xorriso \
-                squashfs-tools \
-                dosfstools \
-                mtools \
-                rsync \
-                git
+                ca-certificates live-build debootstrap xorriso squashfs-tools \
+                dosfstools mtools rsync apt-utils git
 
-              mkdir -p config/bootloaders/isolinux config/bootloaders/grub-pc
-              cp -rn /usr/share/live/build/bootloaders/isolinux/* config/bootloaders/isolinux/
-              cp -rn /usr/share/live/build/bootloaders/grub-pc/* config/bootloaders/grub-pc/
-
-              chmod +x build.sh
               ./build.sh
 
               rm -rf chroot binary cache .build
               df -h /work
             '
+
+      - name: Check ISO contents
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xorriso >/dev/null
+          ISO_FILE=$(ls output/*.iso | head -n 1)
+          ls -lh "$ISO_FILE"
+          xorriso -indev "$ISO_FILE" -find / -type f 2>/dev/null > iso-files.txt
+          for f in /live/vmlinuz /live/initrd.img /live/filesystem.squashfs \
+                   /boot/grub/grub.cfg /isolinux/isolinux.bin /dists/trixie/Release; do
+            grep -qx "'$f'" iso-files.txt || { echo "::error::ISO is missing $f"; exit 1; }
+          done
+          # Offline installer pool: bootloader packages Calamares installs at the end
+          for p in grub-pc_ grub-efi-amd64_ shim-signed_ cryptsetup-initramfs_; do
+            grep -q "/pool/.*/$p" iso-files.txt || { echo "::error::ISO pool is missing $p*.deb"; exit 1; }
+          done
+          echo "ISO structure OK"
+
+      - name: Enable KVM for QEMU
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils xorriso >/dev/null
+          ls -l /dev/kvm
+
+      - name: Boot test (live session, normal mode)
+        run: ./scripts/boot-test.py output/*.iso normal
+
+      - name: Boot test (Forensic Mode)
+        run: ./scripts/boot-test.py output/*.iso forensic
+
+      - name: Upload boot-test serial logs
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-test-logs
+          path: boot-*.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Stage release assets (split ISO if over 1.9 GiB)
         if: startsWith(github.ref, 'refs/tags/v')
@@ -74,6 +142,11 @@ jobs:
             split -b 1900M -d -a 2 "$ISO_FILE" "release_assets/${ISO_NAME}.part"
             (cd output && sha256sum "$ISO_NAME") > release_assets/RELEASE_SHA256SUMS
             (cd release_assets && sha256sum "${ISO_NAME}.part"* >> RELEASE_SHA256SUMS)
+            cat > release_assets/REASSEMBLE.txt <<TXT
+          This ISO is split into parts because GitHub limits release files to 2 GiB.
+          Linux/macOS:  cat ${ISO_NAME}.part* > ${ISO_NAME} && sha256sum -c RELEASE_SHA256SUMS --ignore-missing
+          Windows (cmd): copy /b ${ISO_NAME}.part00 + ${ISO_NAME}.part01 ${ISO_NAME}
+          TXT
           else
             echo "ISO is ${ISO_SIZE} bytes (<=1.9 GiB); staging single ISO..."
             cp "$ISO_FILE" release_assets/
@@ -96,4 +169,4 @@ jobs:
           name: FieldMoisterOS-amd64-ISO
           path: output/*
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 3
