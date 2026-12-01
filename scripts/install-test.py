@@ -202,7 +202,8 @@ class VM:
     def run(self, cmd, limit=180):
         self.n += 1
         self.send(f"{cmd}; echo __END{self.n}__")
-        out = self.read_until(rf"^__END{self.n}__", limit).rsplit(f"__END{self.n}__", 1)[0]
+        # The marker follows the prompt directly when the command prints nothing.
+        out = self.read_until(rf"(?:^|\$ )__END{self.n}__ *$", limit).rsplit(f"__END{self.n}__", 1)[0]
         lines = [re.sub(r"^(FMOS\$ *)+", "", l) for l in out.splitlines()]
         return "\n".join(l for l in lines if l.strip()).strip()
 
