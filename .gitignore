@@ -10,3 +10,5 @@ cache/
 *.log
 output/*
 !output/.gitkeep
+__pycache__/
+boot-*.log
