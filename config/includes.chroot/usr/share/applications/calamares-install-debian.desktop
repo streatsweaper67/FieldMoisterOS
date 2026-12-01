@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install FieldMoisterOS
+GenericName=FieldMoisterOS Installer
+Exec=calamares-install-debian
+Comment=Install FieldMoisterOS M0
+Keywords=fieldmoisteros;installer;system;calamares;
+Icon=system-software-install
+Terminal=false
+Categories=Qt;System;
+StartupWMClass=calamares
+StartupNotify=true

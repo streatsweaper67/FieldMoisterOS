@@ -1,0 +1,14 @@
+# FieldMoisterOS M0 intelligence workstation desktop
+openbox
+lxqt-panel
+lxqt-session
+lxqt-config
+lxqt-runner
+pcmanfm-qt
+qt5ct
+arc-theme
+papirus-icon-theme
+fonts-inter
+fonts-jetbrains-mono
+conky-all
+feh

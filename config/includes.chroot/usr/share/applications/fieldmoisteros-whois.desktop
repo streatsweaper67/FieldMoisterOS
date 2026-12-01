@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=WHOIS Lookup
+Comment=Domain registration information
+Exec=qterminal -e /usr/local/bin/fieldmoisteros-whois
+Icon=network-server
+Terminal=false
+Categories=Network;

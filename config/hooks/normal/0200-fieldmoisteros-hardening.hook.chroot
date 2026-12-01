@@ -1,0 +1,37 @@
+#!/bin/sh
+# Baseline hardening that applies to both the live session and installs.
+set -e
+
+# Firewall: deny unsolicited inbound traffic, allow outbound.
+# `ufw enable` needs netfilter and cannot run in a build chroot, so set the
+# defaults and enable the unit; rules are applied at boot.
+if command -v ufw >/dev/null 2>&1; then
+    sed -i 's/^DEFAULT_INPUT_POLICY=.*/DEFAULT_INPUT_POLICY="DROP"/' /etc/default/ufw
+    sed -i 's/^DEFAULT_OUTPUT_POLICY=.*/DEFAULT_OUTPUT_POLICY="ACCEPT"/' /etc/default/ufw
+    sed -i 's/^DEFAULT_FORWARD_POLICY=.*/DEFAULT_FORWARD_POLICY="DROP"/' /etc/default/ufw
+    sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+    systemctl enable ufw.service
+fi
+
+# Tor is installed for on-demand use (`fmos tor on`) but must not start or
+# connect to the Tor network on every boot without the user asking for it.
+systemctl disable tor.service >/dev/null 2>&1 || true
+
+# Allow members of the "wireshark" group to capture packets without running
+# tshark as root (Debian's recommended dumpcap setup).
+if [ -x /usr/bin/dumpcap ]; then
+    echo "wireshark-common wireshark-common/install-setuid boolean true" | debconf-set-selections
+    DEBIAN_FRONTEND=noninteractive dpkg-reconfigure wireshark-common
+fi
+
+# Automatic security updates on installed systems (Debian-Security origin only,
+# which is the unattended-upgrades default).
+if [ -d /etc/apt/apt.conf.d ]; then
+    cat > /etc/apt/apt.conf.d/20auto-upgrades <<'INNER_EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+INNER_EOF
+fi
+
+# Forensic boot mode helper (see fieldmoisteros-forensic-mode.service).
+systemctl enable fieldmoisteros-forensic-mode.service

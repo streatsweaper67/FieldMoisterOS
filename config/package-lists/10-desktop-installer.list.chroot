@@ -1,0 +1,9 @@
+# Lightweight graphical desktop and graphical installer
+xserver-xorg
+lxqt-core
+sddm
+qterminal
+firefox-esr
+network-manager-gnome
+calamares
+calamares-settings-debian

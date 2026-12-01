@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=FieldMoisterOS System Monitor
+Comment=Live system and security tool status
+Exec=/usr/bin/conky -c /usr/share/fieldmoisteros/conky.conf
+Terminal=false
+OnlyShowIn=LXQt;

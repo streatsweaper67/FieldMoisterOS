@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TShark Packet Analyzer
+Comment=Inspect authorized packet captures
+Exec=qterminal -e /usr/local/bin/fieldmoisteros-tshark
+Icon=utilities-terminal
+Terminal=false
+Categories=Network;System;

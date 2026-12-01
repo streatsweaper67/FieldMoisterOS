@@ -1,0 +1,6 @@
+# Baseline host hardening for the live and installed system
+ufw
+apparmor
+apparmor-utils
+unattended-upgrades
+apt-listchanges

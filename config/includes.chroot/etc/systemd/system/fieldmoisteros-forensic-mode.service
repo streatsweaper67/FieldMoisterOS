@@ -1,0 +1,17 @@
+[Unit]
+Description=FieldMoisterOS forensic mode (no automount, no swap)
+ConditionKernelCommandLine=fmos_forensic
+DefaultDependencies=no
+After=systemd-udev-trigger.service
+Before=udisks2.service swap.target local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Never use swap on a suspect disk. (Automount is disabled by the
+# udisks2.service.d/fieldmoisteros-forensic.conf condition drop-in.)
+ExecStart=-/sbin/swapoff -a
+ExecStart=/bin/sh -c 'echo "FieldMoisterOS forensic mode: disks are read-only, automount disabled." > /run/fieldmoisteros-forensic'
+
+[Install]
+WantedBy=sysinit.target

@@ -1,0 +1,11 @@
+#!/bin/bash
+clear
+echo "FIELDMOISTEROS | WHOIS AND DNS LOOKUP"
+echo
+echo "  whois example.com"
+echo "  dig +short example.com A"
+echo "  dig +short example.com MX"
+echo
+echo "More OSINT tools:  fmos module install osint"
+echo
+exec bash -i

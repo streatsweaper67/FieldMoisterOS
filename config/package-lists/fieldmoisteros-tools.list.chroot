@@ -1,0 +1,10 @@
+# FieldMoisterOS workstation utilities
+# (python3, whois, and exiftool are already listed in 20-field-basics)
+tor
+proxychains4
+torsocks
+micro
+tmux
+btop
+ripgrep
+fastfetch

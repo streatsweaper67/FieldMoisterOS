@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Digital Forensics Tools
+Comment=Open the forensic utilities workspace
+Exec=qterminal -e /usr/local/bin/fieldmoisteros-forensics
+Icon=drive-harddisk
+Terminal=false
+Categories=System;Utility;

@@ -1,0 +1,17 @@
+#!/bin/bash
+clear
+echo "FIELDMOISTEROS | PACKET ANALYSIS"
+echo "Capture only traffic you are authorized to inspect."
+echo
+if id -nG | grep -qw wireshark; then
+    echo "You are in the 'wireshark' group: capture works without sudo."
+else
+    echo "Not in the 'wireshark' group yet. Run: sudo usermod -aG wireshark \$USER  (then log out and in)"
+fi
+echo
+echo "List capture interfaces:   tshark -D"
+echo "Capture 100 packets:       tshark -i <iface> -c 100 -w capture.pcapng"
+echo "Read a capture file:       tshark -r capture.pcapng"
+echo "Graphical Wireshark:       fmos module install packet-analysis"
+echo
+exec bash -i

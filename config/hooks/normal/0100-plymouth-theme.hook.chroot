@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+THEME_DIR="/usr/share/plymouth/themes/fieldmoisteros"
+
+if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    echo "ERROR: plymouth-set-default-theme is missing." >&2
+    exit 1
+fi
+
+if [ ! -f "$THEME_DIR/fieldmoisteros.plymouth" ] || [ ! -f "$THEME_DIR/fieldmoisteros.script" ]; then
+    echo "ERROR: FieldMoisterOS Plymouth theme is incomplete." >&2
+    exit 1
+fi
+
+plymouth-set-default-theme -R fieldmoisteros

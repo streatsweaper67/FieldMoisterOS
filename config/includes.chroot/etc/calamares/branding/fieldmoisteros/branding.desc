@@ -1,0 +1,34 @@
+---
+componentName: fieldmoisteros
+welcomeStyleCalamares: true
+welcomeExpandingLogo: false
+windowExpanding: normal
+windowSize: 900px,620px
+windowPlacement: center
+
+strings:
+    productName: FieldMoisterOS
+    shortProductName: FieldMoisterOS
+    version: "0.1.0"
+    shortVersion: M0
+    versionedName: FieldMoisterOS 0.1.0
+    shortVersionedName: FieldMoisterOS M0
+    bootloaderEntryName: FieldMoisterOS
+    productUrl: https://github.com/streatsweaper67/FieldMoisterOS-M0
+    supportUrl: https://github.com/streatsweaper67/FieldMoisterOS-M0/issues
+    knownIssuesUrl: https://github.com/streatsweaper67/FieldMoisterOS-M0/issues
+
+images:
+    productLogo: fieldmoisteros-logo.svg
+    productIcon: fieldmoisteros-logo.svg
+    productWelcome: fieldmoisteros-welcome.svg
+
+slideshow: show.qml
+
+style:
+    SidebarBackground: "#030914"
+    SidebarText: "#d9e8ff"
+    SidebarTextCurrent: "#ffffff"
+    SidebarBackgroundCurrent: "#12365b"
+
+slideshowAPI: 2

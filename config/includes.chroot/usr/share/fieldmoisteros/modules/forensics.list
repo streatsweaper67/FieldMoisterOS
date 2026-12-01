@@ -1,0 +1,16 @@
+# Evidence acquisition, filesystem analysis, hashing, and timelines
+autopsy
+dc3dd
+dcfldd
+foremost
+scalpel
+ewf-tools
+afflib-tools
+guymager
+binwalk
+plaso
+hashdeep
+ext4magic
+extundelete
+yara
+xxd

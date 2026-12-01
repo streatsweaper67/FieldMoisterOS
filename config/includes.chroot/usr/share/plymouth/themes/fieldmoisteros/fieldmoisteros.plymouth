@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=FieldMoisterOS
+Description=FieldMoisterOS 0.1.0 (M0) Boot Splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/fieldmoisteros
+ScriptFile=/usr/share/plymouth/themes/fieldmoisteros/fieldmoisteros.script
