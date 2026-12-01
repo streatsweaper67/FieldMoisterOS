@@ -1,0 +1,65 @@
+name: Install test (reuse ISO)
+
+# Re-runs only the offline install tests against the ISO artifact from an
+# earlier "Build FieldMoisterOS ISO" run, so installer changes that don't touch
+# the image itself (or the test script) can be checked in ~30 minutes instead
+# of a full rebuild.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run ID of a Build FieldMoisterOS ISO run whose ISO artifact has not expired"
+        required: true
+      modes:
+        description: "Firmware modes to test"
+        default: "uefi bios"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  install-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download ISO artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: FieldMoisterOS-amd64-ISO
+          path: output
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Verify checksum
+        run: cd output && sha256sum -c SHA256SUMS
+
+      - name: Enable KVM and install QEMU
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils xorriso ovmf python3-yaml >/dev/null
+
+      - name: Install tests
+        env:
+          MODES: ${{ inputs.modes }}
+        run: |
+          rc=0
+          for m in $MODES; do ./scripts/install-test.py output/*.iso "$m" || rc=1; done
+          exit $rc
+
+      - name: Upload logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-test-logs
+          path: |
+            install-*.log
+            installed-*.log
+            install-shots-*/
+          retention-days: 7
