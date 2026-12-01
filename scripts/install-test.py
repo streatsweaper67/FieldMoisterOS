@@ -149,6 +149,10 @@ class VM:
         self.s = socket.socket(socket.AF_UNIX)
         self.s.connect(ser)
         self.s.settimeout(1)
+        for _ in range(200):                # created once ttyS0 is connected
+            if os.path.exists(ser2):
+                break
+            time.sleep(0.1)
         s2 = socket.socket(socket.AF_UNIX)
         s2.connect(ser2)
         threading.Thread(target=self._drain, args=(s2, f"calamares-{MODE}.log" if
