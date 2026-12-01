@@ -34,6 +34,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 import yaml
@@ -121,11 +122,14 @@ def calamares_overrides():
 # QEMU, serial console and QMP helpers
 # --------------------------------------------------------------------------
 class VM:
+    """QEMU guest with a login console on ttyS0 and a log-only port on ttyS1."""
+
     def __init__(self, name, args, timeout):
+        self.name = name
         self.log = open(f"{name}.log", "wb")
         self.deadline = time.time() + timeout
         self.buf = b""
-        ser, qmp = f"{work}/{name}.serial", f"{work}/{name}.qmp"
+        ser, ser2, qmp = f"{work}/{name}.serial", f"{work}/{name}.serial2", f"{work}/{name}.qmp"
         accel = ["-accel", "kvm", "-cpu", "host"] if KVM else ["-accel", "tcg"]
         fw = []
         if MODE == "uefi":
@@ -136,6 +140,7 @@ class VM:
              "-display", "none", "-vga", "std", "-no-reboot", "-nic", "none",
              "-qmp", f"unix:{qmp},server=on,wait=off",
              "-serial", f"unix:{ser},server=on,wait=on",
+             "-serial", f"unix:{ser2},server=on,wait=off",
              "-drive", f"file={DISK},if=virtio,format=qcow2", *args])
         for _ in range(200):
             if os.path.exists(ser):
@@ -144,13 +149,47 @@ class VM:
         self.s = socket.socket(socket.AF_UNIX)
         self.s.connect(ser)
         self.s.settimeout(1)
+        s2 = socket.socket(socket.AF_UNIX)
+        s2.connect(ser2)
+        threading.Thread(target=self._drain, args=(s2, f"calamares-{MODE}.log" if
+                         name.startswith("install-") else f"{name}-ttyS1.log"), daemon=True).start()
         self.q = socket.socket(socket.AF_UNIX)
         self.q.connect(qmp)
         self.qf = self.q.makefile("rw")
         self.qf.readline()
         self.qmp("qmp_capabilities")
 
+    @staticmethod
+    def _drain(sock, path):
+        with open(path, "wb") as f:
+            while True:
+                try:
+                    chunk = sock.recv(65536)
+                except OSError:
+                    return
+                if not chunk:
+                    return
+                f.write(chunk)
+                f.flush()
+
+    def alive(self):
+        return self.proc.poll() is None
+
+    def pump(self, seconds):
+        """Keep logging the console while waiting."""
+        end = time.time() + seconds
+        while time.time() < end and self.alive():
+            try:
+                chunk = self.s.recv(65536)
+            except socket.timeout:
+                continue
+            self.log.write(chunk)
+            self.log.flush()
+            self.buf += chunk
+
     def qmp(self, cmd, **args):
+        if not self.alive():
+            raise TimeoutError(f"QEMU exited (code {self.proc.returncode}) - guest reset or crashed")
         self.qf.write(json.dumps({"execute": cmd, "arguments": args}) + "\n")
         self.qf.flush()
         while True:
@@ -160,6 +199,15 @@ class VM:
 
     def keys(self, *names):
         self.qmp("send-key", keys=[{"type": "qcode", "data": n} for n in names])
+
+    def frame(self):
+        """Grab the screen as (width, height, RGB bytes)."""
+        path = f"{work}/frame.ppm"
+        self.qmp("screendump", filename=path)
+        data = open(path, "rb").read()
+        magic, size, _maxval, px = data.split(b"\n", 3)
+        w, h = map(int, size.split())
+        return w, h, px
 
     def shot(self, label):
         path = f"{SHOTS}/{int(time.time())}-{label}.png"
@@ -208,6 +256,8 @@ class VM:
         return "\n".join(l for l in lines if l.strip()).strip()
 
     def kill(self):
+        if self.alive():
+            self.pump(1)
         self.proc.kill()
         self.proc.wait()
         self.log.close()
@@ -221,6 +271,56 @@ def tail(name, n=60):
 def fail(msg, name):
     print(f"FAIL  {msg}\nLast lines of {name}.log:\n{tail(name)}")
     sys.exit(1)
+
+
+# --------------------------------------------------------------------------
+# Calamares screen model (window is 1024x620, centred, FieldMoisterOS branding)
+# --------------------------------------------------------------------------
+PAGES = ["welcome", "location", "keyboard", "partitions", "summary", "install"]
+HIGHLIGHT = (0x12, 0x36, 0x5b)          # branding.desc SidebarBackgroundCurrent
+
+
+def screen_state(frame):
+    """Return (current sidebar page index or None, Next/Install button enabled)."""
+    w, h, px = frame
+    ox, oy = (w - 1024) // 2, (h - 620) // 2
+
+    def pixel(x, y):
+        i = ((oy + y) * w + ox + x) * 3
+        return tuple(px[i:i + 3])
+
+    page = None
+    for i in range(len(PAGES)):
+        if sum(abs(a - b) for a, b in zip(pixel(12, 99 + 39 * i), HIGHLIGHT)) < 30:
+            page = i
+    dark = sum(1 for x in range(845, 912) for y in range(592, 612) if max(pixel(x, y)) < 90)
+    return page, dark > 15
+
+
+def drive_calamares(vm):
+    """Click through Welcome..Summary with keyboard shortcuts, waiting on the screen."""
+    for i, name in enumerate(PAGES[:-1]):
+        end = time.time() + (900 if i == 0 else 300) * SLOW
+        state = (None, False)
+        while time.time() < end:
+            state = screen_state(vm.frame())
+            if state == (i, True):
+                break
+            vm.pump(3)
+        else:
+            vm.shot(f"stuck-{name}")
+            vm.run("sudo tail -n 80 /root/.cache/calamares/session.log", 60)
+            raise TimeoutError(f"Calamares {name} page not ready (screen state {state})")
+        vm.pump(2)
+        vm.shot(name)
+        print(f"    {name} page ready", flush=True)
+        vm.keys("alt", "i" if name == "summary" else "n")
+        end = time.time() + 60
+        while time.time() < end and screen_state(vm.frame())[0] == i:
+            vm.pump(2)
+        if screen_state(vm.frame())[0] != i + 1:
+            vm.shot(f"stuck-after-{name}")
+            raise TimeoutError(f"Calamares did not leave the {name} page")
 
 
 # --------------------------------------------------------------------------
@@ -251,18 +351,13 @@ try:
                    "DISPLAY=:0 xhost +si:localuser:root", 300)
     if "localuser" not in out:
         fail(f"desktop session not ready: {out}", f"install-{MODE}")
+    live.run("DISPLAY=:0 xset s off -dpms s noblank")          # no screen blanking
     # Same steps as Debian's calamares-install-debian wrapper (the desktop launcher).
+    # Calamares' debug log goes to the second serial port (calamares-<mode>.log).
     live.run("sudo mv /etc/fstab /etc/fstab.orig.calamares")
-    live.run("sudo -b sh -c 'cd /root && DISPLAY=:0 calamares -D6 > /tmp/calamares.out 2>&1;"
+    live.run("sudo -b sh -c 'cd /root && DISPLAY=:0 calamares -D6 > /dev/ttyS1 2>&1;"
              " echo $? > /tmp/calamares.rc'")
-    live.run("for i in $(seq 60); do pgrep -x calamares >/dev/null && break; sleep 1; done")
-    time.sleep(25 * SLOW)                       # requirement checks on the Welcome page
-    for page, wait in (("welcome", 8), ("location", 8), ("keyboard", 20), ("partitions", 8)):
-        live.shot(page)
-        live.keys("alt", "n")
-        time.sleep(wait * SLOW)
-    live.shot("summary")
-    live.keys("alt", "i")                       # "&Install" on the Summary page
+    drive_calamares(live)
     print(f"  Calamares started installing after {int(time.time() - t0)}s", flush=True)
 
     status, last_shot = "", 0
@@ -275,15 +370,15 @@ try:
         if time.time() - last_shot > 120:
             live.shot("progress")
             last_shot = time.time()
-        time.sleep(20)
+        live.pump(20)
     live.shot("end")
     if "ST=DONE" not in status:
-        live.run("sudo tail -n 150 /root/.cache/calamares/session.log; tail -n 50 /tmp/calamares.out", 60)
+        live.run("sudo tail -n 150 /root/.cache/calamares/session.log", 60)
         fail(f"Calamares did not finish the install ({status or 'timeout'})", f"install-{MODE}")
     live.run("sudo cat /root/.cache/calamares/session.log", 120)  # keep the full log
     live.run("sync")
     print(f"  install finished after {int(time.time() - t0)}s", flush=True)
-except TimeoutError as e:
+except (TimeoutError, OSError) as e:
     fail(str(e), f"install-{MODE}")
 finally:
     live.kill()
@@ -335,7 +430,7 @@ try:
         ok &= passed
         results.append((passed, cmd.replace(sudo, "sudo"), out.splitlines()[-1] if out else ""))
     inst.shot("installed-desktop")
-except TimeoutError as e:
+except (TimeoutError, OSError) as e:
     ok = False
     results.append((False, "boot installed disk / login", str(e)))
 finally:
